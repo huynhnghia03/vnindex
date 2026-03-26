@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VNIndex Turnover Dashboard v2</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0c0f;
+  --surface: #111318;
+  --surface2: #181c23;
+  --border: #1e2330;
+  --border2: #252c3a;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --muted2: #94a3b8;
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --green: #10b981;
+  --green-bg: rgba(16,185,129,0.12);
+  --green-border: rgba(16,185,129,0.3);
+  --red: #ef4444;
+  --red-bg: rgba(239,68,68,0.12);
+  --red-border: rgba(239,68,68,0.3);
+  --amber: #f59e0b;
+  --amber-bg: rgba(245,158,11,0.12);
+  --amber-border: rgba(245,158,11,0.3);
+  --blue-bg: rgba(59,130,246,0.12);
+  --blue-border: rgba(59,130,246,0.3);
+  --slate-bg: rgba(100,116,139,0.12);
+  --slate-border: rgba(100,116,139,0.3);
+  --font-mono: 'IBM Plex Mono', monospace;
+  --font-sans: 'IBM Plex Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px);
+}
+
+/* ── Layout ── */
+.wrap { max-width: 1460px; margin: 0 auto; padding: 24px 20px; }
+.section { margin-bottom: 22px; }
+
+/* ── Header ── */
+.header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+.header-eyebrow { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent); margin-bottom: 5px; }
+.header-title { font-family: var(--font-mono); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.header-title::after { content: '▋'; color: var(--accent); animation: blink 1s step-end infinite; margin-left: 3px; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.header-sub { font-size: 12px; color: var(--muted2); margin-top: 4px; }
+.header-badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ── Badges ── */
+.badge { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; padding: 4px 10px; border-radius: 3px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px; }
+.badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.badge-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.badge-blue { background: var(--blue-bg); color: var(--accent2); border: 1px solid var(--blue-border); }
+.badge-slate { background: var(--slate-bg); color: var(--muted2); border: 1px solid var(--slate-border); }
+
+/* ── Metric Cards ── */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media(max-width:1000px){.metrics-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.metrics-grid{grid-template-columns:1fr}}
+.metric-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px;
+  position: relative; overflow: hidden; animation: fadeUp 0.4s ease both;
+}
+.metric-card::before { content:''; position:absolute; top:0;left:0;right:0;height:2px; background:var(--accent); opacity:0.5; }
+.metric-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.metric-value { font-family: var(--font-mono); font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-bottom: 7px; }
+.metric-sub { font-size: 11px; color: var(--muted2); }
+.metric-card:nth-child(1){animation-delay:.05s} .metric-card:nth-child(2){animation-delay:.1s}
+.metric-card:nth-child(3){animation-delay:.15s} .metric-card:nth-child(4){animation-delay:.2s}
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.positive { color: var(--green); } .negative { color: var(--red); } .neutral-color { color: var(--text); }
+
+/* ── Main Grid ── */
+.main-grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+@media(max-width:1060px){.main-grid{grid-template-columns:1fr}}
+
+/* ── Panel ── */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.panel-hd { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.panel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+.panel-title { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted2); }
+.panel-body { padding: 18px; }
+
+/* ── Forms ── */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.fg { display: flex; flex-direction: column; gap: 4px; }
+.fl { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.fi, .fs {
+  background: var(--bg); border: 1px solid var(--border2); border-radius: 4px;
+  color: var(--text); font-family: var(--font-mono); font-size: 12px; padding: 7px 10px;
+  width: 100%; outline: none; transition: border-color .15s;
+}
+.fi:focus, .fs:focus { border-color: var(--accent); }
+.fs { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+/* ── Buttons ── */
+.btn { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; border: none; border-radius: 4px; padding: 8px 14px; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #2563eb; }
+.btn-secondary { background: var(--surface2); color: var(--muted2); border: 1px solid var(--border2); }
+.btn-secondary:hover { color: var(--text); border-color: var(--accent); }
+.btn-full { width: 100%; justify-content: center; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* ── Regime Panel ── */
+.regime-wrap { border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.regime-hd { padding: 22px 24px; position: relative; overflow: hidden; }
+.regime-hd::after { content:''; position:absolute; inset:0; background: repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,.018) 10px,rgba(255,255,255,.018) 20px); }
+.regime-ey { font-family: var(--font-mono); font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 5px; }
+.regime-nm { font-family: var(--font-mono); font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin-bottom: 8px; }
+.regime-note { font-size: 12px; color: rgba(255,255,255,.65); max-width: 420px; }
+.regime-NORMAL .regime-hd { background: linear-gradient(135deg,#1e293b,#0f172a); }
+.regime-HIGH_LIQ .regime-hd { background: linear-gradient(135deg,#1d4ed8,#1e3a8a); }
+.regime-DISTRIBUTION .regime-hd { background: linear-gradient(135deg,#dc2626,#7f1d1d); }
+.regime-TRANSITION .regime-hd { background: linear-gradient(135deg,#d97706,#78350f); }
+.regime-body { background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; padding: 16px 18px; }
+.regime-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.rs { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 12px; }
+.rs-lb { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.rs-val { font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+.exp-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.exp-lbl { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.exp-num { font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.exp-bar { height: 5px; background: var(--border2); border-radius: 3px; overflow: hidden; }
+.exp-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width .5s cubic-bezier(.4,0,.2,1); }
+.action-row { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+.action-lbl { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.action-pill { font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 3px; letter-spacing: .06em; }
+.ap-ACCUMULATE { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.ap-HOLD { background: var(--blue-bg); color: var(--accent2); border: 1px solid var(--blue-border); }
+.ap-REDUCE { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.ap-DEFENSIVE { background: var(--red-bg); color: #fca5a5; border: 1px solid var(--red-border); }
+.ap-WAIT { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.ap-HOLD_LOW { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+
+/* ── Tabs ── */
+.tabs-list { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 3px; gap: 2px; margin-bottom: 14px; }
+.tab-btn { flex: 1; background: none; border: none; cursor: pointer; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 7px 10px; border-radius: 4px; transition: all .15s; white-space: nowrap; }
+.tab-btn:hover { color: var(--muted2); }
+.tab-btn.active { background: var(--surface2); color: var(--text); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── Chart cards ── */
+.chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 14px; }
+.chart-title { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--text); margin-bottom: 3px; }
+.chart-sub { font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+.chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+@media(max-width:700px){.chart-grid-2{grid-template-columns:1fr}}
+
+/* ── History Table ── */
+.hist-wrap { overflow-x: auto; }
+.hist-table { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 1200px; }
+.hist-table th { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.hist-table td { font-family: var(--font-mono); font-size: 11px; padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--muted2); white-space: nowrap; }
+.hist-table tr:last-child td { border-bottom: none; }
+.hist-table tbody tr:hover td { background: var(--surface2); color: var(--text); }
+.latest-row td { color: var(--text); }
+
+/* ── Rules ── */
+.rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media(max-width:700px){.rules-grid{grid-template-columns:1fr}}
+.rules-sec h4 { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent2); margin-bottom: 12px; }
+.rule-item { margin-bottom: 9px; font-size: 12px; color: var(--muted2); line-height: 1.6; }
+.rule-item strong { color: var(--text); }
+.formula-box { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 14px; margin-top: 16px; }
+.formula-box .fl { margin-bottom: 8px; }
+.formula-line { font-family: var(--font-mono); font-size: 11px; color: var(--muted2); margin-bottom: 4px; }
+.formula-line span { color: var(--accent2); }
+
+/* ── Decision table ── */
+.dt { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dt th { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+.dt td { font-family: var(--font-mono); font-size: 11px; padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--muted2); }
+.dt tr:last-child td { border-bottom: none; }
+.dt tbody tr:hover td { background: var(--surface2); color: var(--text); }
+.dt .ac { font-weight: 700; color: var(--text); }
+
+/* ── Bottom row ── */
+.bottom-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media(max-width:900px){.bottom-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.bottom-grid{grid-template-columns:1fr}}
+
+/* ── CSV info box ── */
+.csv-info { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 12px; font-size: 11px; color: var(--muted2); margin-top: 10px; line-height: 1.7; }
+.csv-info strong { color: var(--text); display: block; margin-bottom: 4px; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <div class="header-eyebrow">▸ VNIndex Turnover Framework v2.0 — Multi-Week</div>
+    <h1 class="header-title">Turnover Dashboard</h1>
+    <p class="header-sub">Dataset nhiều tuần · Import CSV · Charts lịch sử · Decision Matrix tự động</p>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-green" id="hb-macro">MACRO: RISK_ON</span>
+    <span class="badge badge-blue" id="hb-regime">REGIME: NORMAL</span>
+    <span class="badge badge-green" id="hb-action">ACTION: ACCUMULATE</span>
+  </div>
+</div>
+
+<!-- Metric Cards -->
+<div class="section metrics-grid">
+  <div class="metric-card"><div class="metric-label">// Turnover Market</div><div class="metric-value" id="m-tr">—</div><div class="metric-sub">Annualized weekly proxy</div></div>
+  <div class="metric-card"><div class="metric-label">// Turnover_DI</div><div class="metric-value" id="m-di">—</div><div class="metric-sub" id="m-di-sub">—</div></div>
+  <div class="metric-card"><div class="metric-label">// Turnover_FII</div><div class="metric-value" id="m-fii">—</div><div class="metric-sub" id="m-fii-sub">—</div></div>
+  <div class="metric-card"><div class="metric-label">// RoC_FII</div><div class="metric-value" id="m-roc">—</div><div class="metric-sub" id="m-roc-sub">—</div></div>
+</div>
+
+<!-- Main Grid -->
+<div class="main-grid section">
+
+  <!-- Left Column -->
+  <div>
+    <!-- Import/Export -->
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-hd"><div class="panel-dot"></div><div class="panel-title">Import / Export / Settings</div></div>
+      <div class="panel-body">
+        <div class="fg" style="margin-bottom:10px">
+          <label class="fl">Vol Stress Threshold</label>
+          <input class="fi" id="s-vol-stress" type="number" step="0.01" value="1.2">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="document.getElementById('csv-file').click()">⬆ Import CSV</button>
+          <button class="btn btn-secondary" onclick="exportCSV()">⬇ Export CSV</button>
+          <input type="file" id="csv-file" accept=".csv" style="display:none" onchange="handleCSVImport(event)">
+        </div>
+        <div class="csv-info">
+          <strong>CSV columns:</strong>
+          week, macroStatus, marketVolume, listedShares, diPct, fiiPct, persistenceFii, close, ma50, higherLow, lowerHigh, failRally, volRatio
+        </div>
+      </div>
+    </div>
+
+    <!-- Add New Week -->
+    <div class="panel">
+      <div class="panel-hd"><div class="panel-dot"></div><div class="panel-title">Add New Week</div></div>
+      <div class="panel-body">
+        <div class="g2">
+          <div class="fg"><label class="fl">Week</label><input class="fi" id="d-week" value="2026-W13"></div>
+          <div class="fg"><label class="fl">Macro Status</label>
+            <select class="fs" id="d-macro"><option value="RISK_ON">RISK_ON</option><option value="RISK_OFF">RISK_OFF</option></select>
+          </div>
+        </div>
+        <div class="g2">
+          <div class="fg"><label class="fl">HOSE Volume (tuần)</label><input class="fi" id="d-volume" type="number" value="0"></div>
+          <div class="fg"><label class="fl">Listed Shares</label><input class="fi" id="d-shares" type="number" value="0"></div>
+        </div>
+        <div class="g2">
+          <div class="fg"><label class="fl">DI % Trading</label><input class="fi" id="d-di-pct" type="number" value="88"></div>
+          <div class="fg"><label class="fl">FII % Trading</label><input class="fi" id="d-fii-pct" type="number" value="12"></div>
+        </div>
+        <div class="g2">
+          <div class="fg"><label class="fl">Persistence FII (wks)</label><input class="fi" id="d-persist" type="number" value="1"></div>
+          <div class="fg"><label class="fl">Vol Ratio</label><input class="fi" id="d-volratio" type="number" step="0.01" value="1.0"></div>
+        </div>
+        <div class="g2">
+          <div class="fg"><label class="fl">VNIndex Close</label><input class="fi" id="d-close" type="number" value="0"></div>
+          <div class="fg"><label class="fl">MA50</label><input class="fi" id="d-ma50" type="number" value="0"></div>
+        </div>
+        <div class="g3">
+          <div class="fg"><label class="fl">Higher Low</label>
+            <select class="fs" id="d-higherlow"><option value="yes">Yes</option><option value="no">No</option></select>
+          </div>
+          <div class="fg"><label class="fl">Lower High</label>
+            <select class="fs" id="d-lowerhigh"><option value="no">No</option><option value="yes">Yes</option></select>
+          </div>
+          <div class="fg"><label class="fl">Fail Rally</label>
+            <select class="fs" id="d-failrally"><option value="no">No</option><option value="yes">Yes</option></select>
+          </div>
+        </div>
+        <div style="margin-top:4px">
+          <button class="btn btn-primary btn-full" onclick="addWeek()">＋ Add week to dataset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column -->
+  <div>
+
+    <!-- Regime Panel -->
+    <div class="regime-wrap regime-NORMAL" id="regime-wrap">
+      <div class="regime-hd">
+        <div class="regime-ey">// Current Regime</div>
+        <div class="regime-nm" id="rg-name">NORMAL</div>
+        <div class="regime-note" id="rg-note">—</div>
+      </div>
+      <div class="regime-body">
+        <div class="regime-stats">
+          <div class="rs"><div class="rs-lb">Price vs MA50</div><div class="rs-val" id="rs-price">Above</div></div>
+          <div class="rs"><div class="rs-lb">Structure</div><div class="rs-val" id="rs-struct">Higher Low</div></div>
+          <div class="rs"><div class="rs-lb">Suggested Exp.</div><div class="rs-val" id="rs-exp">80%</div></div>
+        </div>
+        <div class="exp-row"><span class="exp-lbl">Exposure Target</span><span class="exp-num" id="exp-num">80%</span></div>
+        <div class="exp-bar"><div class="exp-fill" id="exp-fill" style="width:80%"></div></div>
+        <div class="action-row">
+          <span class="action-lbl">Decision:</span>
+          <span class="action-pill ap-ACCUMULATE" id="action-pill">▶ ACCUMULATE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-list">
+      <button class="tab-btn active" onclick="switchTab('charts',this)">Charts</button>
+      <button class="tab-btn" onclick="switchTab('history',this)">History Table</button>
+      <button class="tab-btn" onclick="switchTab('rules',this)">Rulebook</button>
+      <button class="tab-btn" onclick="switchTab('matrix',this)">Decision Matrix</button>
+    </div>
+
+    <!-- Charts Tab -->
+    <div class="tab-content active" id="tab-charts">
+      <div class="chart-card">
+        <div class="chart-title">Turnover lịch sử</div>
+        <div class="chart-sub">Turnover_DI và Turnover_FII theo tuần (đường kẻ tham chiếu: 25, 35, 20)</div>
+        <canvas id="ch-turnover" height="120"></canvas>
+      </div>
+      <div class="chart-grid-2">
+        <div class="chart-card" style="margin-bottom:0">
+          <div class="chart-title">RoC_FII</div>
+          <div class="chart-sub">Gia tốc thay đổi dòng vốn ngoại</div>
+          <canvas id="ch-roc" height="160"></canvas>
+        </div>
+        <div class="chart-card" style="margin-bottom:0">
+          <div class="chart-title">Close vs MA50</div>
+          <div class="chart-sub">Lớp xác nhận giá</div>
+          <canvas id="ch-price" height="160"></canvas>
+        </div>
+      </div>
+      <div class="chart-card" style="margin-top:14px">
+        <div class="chart-title">Suggested Exposure</div>
+        <div class="chart-sub">Kết quả cuối của decision matrix theo tuần</div>
+        <canvas id="ch-exposure" height="100"></canvas>
+      </div>
+    </div>
+
+    <!-- History Tab -->
+    <div class="tab-content" id="tab-history">
+      <div class="panel">
+        <div class="panel-hd"><div class="panel-dot"></div><div class="panel-title">Weekly History — <span id="hist-count">0</span> tuần</div></div>
+        <div class="panel-body" style="padding:0">
+          <div class="hist-wrap">
+            <table class="hist-table">
+              <thead><tr>
+                <th>Week</th><th>Macro</th><th>DI TO%</th><th>FII TO%</th><th>RoC_FII%</th>
+                <th>Close</th><th>MA50</th><th>&gt;MA50</th><th>HiLo</th><th>LoHi</th>
+                <th>VolR</th><th>Regime</th><th>Action</th><th>Exp%</th>
+              </tr></thead>
+              <tbody id="hist-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rules Tab -->
+    <div class="tab-content" id="tab-rules">
+      <div class="panel">
+        <div class="panel-body">
+          <div class="rules-grid">
+            <div class="rules-sec">
+              <h4>Thresholds</h4>
+              <div class="rule-item"><strong>FII:</strong> &lt;8 exhaustion sell, 8–20 normal, &gt;20 warning, &gt;30 extreme sell lead.</div>
+              <div class="rule-item"><strong>DI:</strong> &lt;10 panic/dry liquidity, 10–25 normal, &gt;25 speculation, &gt;35 extreme retail.</div>
+              <div class="rule-item"><strong>RoC_FII:</strong> dương & tăng = tín hiệu gia tốc bán.</div>
+              <div class="rule-item"><strong>Persistence:</strong> dùng 2–3 tuần liên tiếp để phân biệt spike vs regime shift.</div>
+            </div>
+            <div class="rules-sec">
+              <h4>Regime Logic</h4>
+              <div class="rule-item"><strong>NORMAL:</strong> DI không cao, giá khỏe mạnh, volatility kiểm soát.</div>
+              <div class="rule-item"><strong>HIGH_LIQ:</strong> DI ≥ 25 nhưng giá vẫn trên MA50, không có vol stress.</div>
+              <div class="rule-item"><strong>DISTRIBUTION:</strong> DI cao + giá yếu hoặc vol stress xác nhận.</div>
+              <div class="rule-item"><strong>TRANSITION:</strong> bằng chứng lẫn lộn — vùng chờ / không giao dịch.</div>
+            </div>
+          </div>
+          <div class="formula-box">
+            <div class="fl" style="margin-bottom:8px">Core Formulas</div>
+            <div class="formula-line">TR = <span>Volume / Listed Shares × 52 × 100</span></div>
+            <div class="formula-line">Turnover_DI = <span>TR × DI%</span></div>
+            <div class="formula-line">Turnover_FII = <span>TR × FII%</span></div>
+            <div class="formula-line">RoC_FII = <span>(FII_t − FII_{t-1}) / FII_{t-1} × 100</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Decision Matrix Tab -->
+    <div class="tab-content" id="tab-matrix">
+      <div class="panel">
+        <div style="overflow-x:auto; padding:4px">
+          <table class="dt">
+            <thead><tr><th>Regime</th><th>Flow Condition</th><th>Price Condition</th><th>Action</th><th>Exp.</th></tr></thead>
+            <tbody>
+              <tr><td>NORMAL</td><td>FII &lt;8, DI &lt;10</td><td>Above MA50 + higher low</td><td class="ac">ACCUMULATE</td><td>80%</td></tr>
+              <tr><td>HIGH_LIQ</td><td>DI high, FII not warning</td><td>Above MA50, no lower high</td><td class="ac">HOLD</td><td>70%</td></tr>
+              <tr><td>DISTRIBUTION</td><td>FII &gt;20 or RoC&gt;0, persist ≥ 2</td><td>Below MA50 or lower high</td><td class="ac">REDUCE</td><td>40%</td></tr>
+              <tr><td>Macro RISK_OFF (Distrib.)</td><td>Any</td><td>Any</td><td class="ac">DEFENSIVE</td><td>15%</td></tr>
+              <tr><td>Macro RISK_OFF (Other)</td><td>Any</td><td>Any</td><td class="ac">HOLD_LOW</td><td>20%</td></tr>
+              <tr><td>Mixed</td><td>Inconclusive</td><td>Inconclusive</td><td class="ac">WAIT / HOLD</td><td>55%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Bottom Row -->
+<div class="bottom-grid section">
+  <div class="metric-card"><div class="metric-label">// Dataset Size</div><div class="metric-value" id="b-size">0</div><div class="metric-sub">Số tuần đang theo dõi</div></div>
+  <div class="metric-card"><div class="metric-label">// Latest Close</div><div class="metric-value" id="b-close">—</div><div class="metric-sub">VNIndex close mới nhất</div></div>
+  <div class="metric-card"><div class="metric-label">// MA50</div><div class="metric-value" id="b-ma50">—</div><div class="metric-sub">Price confirmation layer</div></div>
+  <div class="metric-card"><div class="metric-label">// Exposure</div><div class="metric-value" id="b-exp">—</div><div class="metric-sub">Decision matrix output</div></div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── Model Logic ──────────────────────────────────────────────────────────────
+
+function toNum(v, fb=0) {
+  const n = Number(String(v??'').replace(/,/g,'').trim());
+  return isFinite(n) ? n : fb;
+}
+function toBool(v) {
+  return ['1','true','yes','y'].includes(String(v??'').trim().toLowerCase());
+}
+function fmtPct(v) { return (toNum(v)||0).toFixed(1)+'%'; }
+function fmtNum(v) { return toNum(v).toLocaleString('en-US'); }
+function yn(v) { return v ? 'Yes' : 'No'; }
+
+function classifyDI(di) {
+  if (di < 10) return { label:'Panic / Dry Liquidity', tone:'green' };
+  if (di <= 25) return { label:'Normal', tone:'slate' };
+  if (di <= 35) return { label:'Speculation', tone:'amber' };
+  return { label:'Extreme Retail', tone:'red' };
+}
+function classifyFII(fii) {
+  if (fii < 8) return { label:'Exhaustion Sell', tone:'green' };
+  if (fii <= 20) return { label:'Normal', tone:'slate' };
+  if (fii <= 30) return { label:'Warning', tone:'amber' };
+  return { label:'Extreme Sell Lead', tone:'red' };
+}
+function classifyRoc(roc) {
+  if (roc >= 10) return { label:'Selling Accelerating', tone:'red' };
+  if (roc > 0) return { label:'Mild Acceleration', tone:'amber' };
+  if (roc <= -10) return { label:'Selling Cooling Fast', tone:'green' };
+  return { label:'Stable / Cooling', tone:'slate' };
+}
+function getRegime({diTurnover,priceVsMA50,lowerHigh,failRally,volRatio,volStressThreshold}) {
+  const diHigh = diTurnover >= 25;
+  const priceWeak = !priceVsMA50 || lowerHigh || failRally;
+  const volStress = volRatio >= volStressThreshold;
+  if (!diHigh && priceVsMA50 && !volStress) return 'NORMAL';
+  if (diHigh && priceVsMA50 && !priceWeak && !volStress) return 'HIGH_LIQ';
+  if (diHigh && (priceWeak || volStress)) return 'DISTRIBUTION';
+  return 'TRANSITION';
+}
+function getAction({macroStatus,regime,fiiTurnover,rocFii,persistenceFii,priceVsMA50,higherLow,lowerHigh,diTurnover}) {
+  if (macroStatus === 'RISK_OFF') {
+    if (regime === 'DISTRIBUTION') return {action:'DEFENSIVE', exposure:15, note:'Macro veto active. Keep long exposure low.'};
+    return {action:'HOLD_LOW', exposure:20, note:'Macro veto active. No aggressive long build-up.'};
+  }
+  if (regime==='DISTRIBUTION' && (fiiTurnover>20||rocFii>0) && persistenceFii>=2 && (!priceVsMA50||lowerHigh))
+    return {action:'REDUCE', exposure:40, note:'Distribution confirmed by flow + price weakness.'};
+  if (regime==='HIGH_LIQ' && priceVsMA50 && !lowerHigh && fiiTurnover<=20)
+    return {action:'HOLD', exposure:70, note:'High liquidity but price structure still healthy.'};
+  if (regime==='NORMAL' && fiiTurnover<8 && diTurnover<10 && priceVsMA50 && higherLow)
+    return {action:'ACCUMULATE', exposure:80, note:'Exhaustion sell + dry liquidity + supportive price structure.'};
+  return {action:'WAIT / HOLD', exposure:55, note:'Mixed evidence. Stay disciplined and wait for confirmation.'};
+}
+
+function computeRow(raw, prevFiiTurnover) {
+  const volume = toNum(raw.marketVolume);
+  const shares = Math.max(toNum(raw.listedShares), 1);
+  const diPct = toNum(raw.diPct);
+  const fiiPct = toNum(raw.fiiPct);
+  const trMarket = (volume / shares) * 52 * 100;
+  const diTurnover = trMarket * (diPct / 100);
+  const fiiTurnover = trMarket * (fiiPct / 100);
+  const priorFii = prevFiiTurnover != null ? prevFiiTurnover : toNum(raw.priorFiiTurnover);
+  const rocFii = priorFii > 0 ? ((fiiTurnover - priorFii) / priorFii) * 100 : 0;
+  const close = toNum(raw.close);
+  const ma50 = toNum(raw.ma50);
+  const priceVsMA50 = close >= ma50;
+  const higherLow = typeof raw.higherLow === 'boolean' ? raw.higherLow : toBool(raw.higherLow);
+  const lowerHigh = typeof raw.lowerHigh === 'boolean' ? raw.lowerHigh : toBool(raw.lowerHigh);
+  const failRally = typeof raw.failRally === 'boolean' ? raw.failRally : toBool(raw.failRally);
+  const volRatio = toNum(raw.volRatio, 1);
+  const volStressThreshold = toNum(document.getElementById('s-vol-stress').value, 1.2);
+  const regime = getRegime({diTurnover, priceVsMA50, lowerHigh, failRally, volRatio, volStressThreshold});
+  const decision = getAction({macroStatus:raw.macroStatus||'RISK_ON', regime, fiiTurnover, rocFii,
+    persistenceFii:toNum(raw.persistenceFii,1), priceVsMA50, higherLow, lowerHigh, diTurnover});
+  return {
+    ...raw, trMarket, diTurnover, fiiTurnover, rocFii, priceVsMA50, higherLow, lowerHigh, failRally,
+    regime, action:decision.action, exposure:decision.exposure, note:decision.note,
+    diClass:classifyDI(diTurnover), fiiClass:classifyFII(fiiTurnover), rocClass:classifyRoc(rocFii),
+  };
+}
+
+function computeAll(rawRows) {
+  const out = [];
+  for (let i = 0; i < rawRows.length; i++) {
+    const prevFii = i > 0 ? out[i-1].fiiTurnover : null;
+    out.push(computeRow(rawRows[i], prevFii));
+  }
+  return out;
+}
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+let rawRows = [
+  {week:'2026-W08',macroStatus:'RISK_ON',marketVolume:1320000000,listedShares:45000000000,diPct:86,fiiPct:14,persistenceFii:1,close:1298,ma50:1285,higherLow:true,lowerHigh:false,failRally:false,volRatio:0.96},
+  {week:'2026-W09',macroStatus:'RISK_ON',marketVolume:1410000000,listedShares:45100000000,diPct:87,fiiPct:13,persistenceFii:1,close:1306,ma50:1288,higherLow:true,lowerHigh:false,failRally:false,volRatio:1.01},
+  {week:'2026-W10',macroStatus:'RISK_ON',marketVolume:1520000000,listedShares:45150000000,diPct:89,fiiPct:11,persistenceFii:1,close:1324,ma50:1296,higherLow:true,lowerHigh:false,failRally:false,volRatio:1.05},
+  {week:'2026-W11',macroStatus:'RISK_ON',marketVolume:1710000000,listedShares:45200000000,diPct:90,fiiPct:10,persistenceFii:1,close:1338,ma50:1307,higherLow:true,lowerHigh:false,failRally:false,volRatio:1.08},
+  {week:'2026-W12',macroStatus:'RISK_ON',marketVolume:1500000000,listedShares:45250000000,diPct:88,fiiPct:12,persistenceFii:2,close:1345,ma50:1320,higherLow:true,lowerHigh:false,failRally:false,volRatio:1.05},
+];
+
+// ── Charts ───────────────────────────────────────────────────────────────────
+
+const CHART_DEFAULTS = {
+  plugins: { legend: { labels: { color: '#94a3b8', font: { family: "'IBM Plex Mono'", size: 11 }, boxWidth: 14, padding: 12 } }, tooltip: { backgroundColor: '#181c23', titleColor: '#e2e8f0', bodyColor: '#94a3b8', borderColor: '#252c3a', borderWidth: 1 } },
+  scales: {
+    x: { ticks: { color: '#64748b', font: { family: "'IBM Plex Mono'", size: 10 } }, grid: { color: '#1e2330' } },
+    y: { ticks: { color: '#64748b', font: { family: "'IBM Plex Mono'", size: 10 } }, grid: { color: '#1e2330' } }
+  }
+};
+
+let charts = {};
+
+function initCharts() {
+  const base = () => ({...JSON.parse(JSON.stringify(CHART_DEFAULTS))});
+  charts.turnover = new Chart(document.getElementById('ch-turnover'), {
+    type:'line', data:{labels:[],datasets:[
+      {label:'Turnover_DI',data:[],borderColor:'#60a5fa',backgroundColor:'rgba(96,165,250,.08)',borderWidth:2,pointRadius:3,tension:.35},
+      {label:'Turnover_FII',data:[],borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.08)',borderWidth:2,pointRadius:3,tension:.35},
+    ]}, options:{...base(), annotation:{}}
+  });
+  charts.roc = new Chart(document.getElementById('ch-roc'), {
+    type:'line', data:{labels:[],datasets:[
+      {label:'RoC_FII',data:[],borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.08)',borderWidth:2,pointRadius:3,tension:.35,fill:true},
+    ]}, options:base()
+  });
+  charts.price = new Chart(document.getElementById('ch-price'), {
+    type:'line', data:{labels:[],datasets:[
+      {label:'Close',data:[],borderColor:'#60a5fa',borderWidth:2,pointRadius:3,tension:.35},
+      {label:'MA50',data:[],borderColor:'#94a3b8',borderWidth:1.5,borderDash:[5,4],pointRadius:0,tension:.35},
+    ]}, options:base()
+  });
+  charts.exposure = new Chart(document.getElementById('ch-exposure'), {
+    type:'line', data:{labels:[],datasets:[
+      {label:'Exposure%',data:[],borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.1)',borderWidth:2,pointRadius:3,tension:.35,fill:true},
+    ]}, options:{...base(), scales:{...base().scales, y:{...base().scales.y, min:0, max:100}}}
+  });
+}
+
+function updateCharts(rows) {
+  const labels = rows.map(r=>r.week);
+  charts.turnover.data.labels = labels;
+  charts.turnover.data.datasets[0].data = rows.map(r=>+r.diTurnover.toFixed(2));
+  charts.turnover.data.datasets[1].data = rows.map(r=>+r.fiiTurnover.toFixed(2));
+  charts.turnover.update();
+  charts.roc.data.labels = labels;
+  charts.roc.data.datasets[0].data = rows.map(r=>+r.rocFii.toFixed(2));
+  charts.roc.update();
+  charts.price.data.labels = labels;
+  charts.price.data.datasets[0].data = rows.map(r=>toNum(r.close));
+  charts.price.data.datasets[1].data = rows.map(r=>toNum(r.ma50));
+  charts.price.update();
+  charts.exposure.data.labels = labels;
+  charts.exposure.data.datasets[0].data = rows.map(r=>r.exposure);
+  charts.exposure.update();
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+const regimeBadgeTone = {NORMAL:'slate',HIGH_LIQ:'blue',DISTRIBUTION:'red',TRANSITION:'amber'};
+const actionBadgeTone = {ACCUMULATE:'green',HOLD:'blue',REDUCE:'red',DEFENSIVE:'red','WAIT / HOLD':'amber',HOLD_LOW:'amber'};
+
+function render() {
+  const rows = computeAll(rawRows);
+  const latest = rows[rows.length-1];
+  if (!latest) return;
+
+  // Header badges
+  const el = (id) => document.getElementById(id);
+  el('hb-macro').textContent='MACRO: '+latest.macroStatus;
+  el('hb-macro').className='badge badge-'+(latest.macroStatus==='RISK_ON'?'green':'red');
+  el('hb-regime').textContent='REGIME: '+latest.regime;
+  el('hb-regime').className='badge badge-'+(regimeBadgeTone[latest.regime]||'slate');
+  el('hb-action').textContent='ACTION: '+latest.action;
+  el('hb-action').className='badge badge-'+(actionBadgeTone[latest.action]||'slate');
+
+  // Metric cards
+  el('m-tr').textContent=fmtPct(latest.trMarket);
+  el('m-di').textContent=fmtPct(latest.diTurnover);
+  el('m-di-sub').textContent=latest.diClass.label;
+  el('m-fii').textContent=fmtPct(latest.fiiTurnover);
+  el('m-fii-sub').textContent=latest.fiiClass.label;
+  const rocEl=el('m-roc');
+  rocEl.textContent=(latest.rocFii>=0?'+':'')+fmtPct(latest.rocFii);
+  rocEl.className='metric-value '+(latest.rocFii>0?'negative':latest.rocFii<0?'positive':'neutral-color');
+  el('m-roc-sub').textContent=latest.rocClass.label;
+
+  // Regime panel
+  const rw=el('regime-wrap');
+  rw.className='regime-wrap regime-'+latest.regime;
+  el('rg-name').textContent=latest.regime;
+  el('rg-note').textContent=latest.note;
+  el('rs-price').textContent=latest.priceVsMA50?'Above':'Below';
+  el('rs-struct').textContent=latest.lowerHigh?'Lower High':latest.higherLow?'Higher Low':'Neutral';
+  el('rs-exp').textContent=latest.exposure+'%';
+  el('exp-num').textContent=latest.exposure+'%';
+  el('exp-fill').style.width=latest.exposure+'%';
+  const pill=el('action-pill');
+  const ak=latest.action.replace(/ \/ /g,'_').replace(/ /g,'_');
+  pill.textContent='▶ '+latest.action;
+  pill.className='action-pill ap-'+ak;
+
+  // Bottom
+  el('b-size').textContent=rows.length;
+  el('b-close').textContent=fmtNum(latest.close);
+  el('b-ma50').textContent=fmtNum(latest.ma50);
+  el('b-exp').textContent=latest.exposure+'%';
+
+  // History table
+  el('hist-count').textContent=rows.length;
+  const tbody=el('hist-tbody');
+  tbody.innerHTML='';
+  [...rows].reverse().forEach((r,i)=>{
+    const isLatest=i===0;
+    const tr=document.createElement('tr');
+    if(isLatest) tr.className='latest-row';
+    const rtone=regimeBadgeTone[r.regime]||'slate';
+    const atone=actionBadgeTone[r.action]||'slate';
+    tr.innerHTML=`
+      <td>${r.week}</td>
+      <td>${r.macroStatus}</td>
+      <td>${fmtPct(r.diTurnover)}</td>
+      <td>${fmtPct(r.fiiTurnover)}</td>
+      <td class="${r.rocFii>0?'negative':r.rocFii<0?'positive':''}">${(r.rocFii>=0?'+':'')+fmtPct(r.rocFii)}</td>
+      <td>${fmtNum(r.close)}</td>
+      <td>${fmtNum(r.ma50)}</td>
+      <td>${yn(r.priceVsMA50)}</td>
+      <td>${yn(r.higherLow)}</td>
+      <td>${yn(r.lowerHigh)}</td>
+      <td>${toNum(r.volRatio,1).toFixed(2)}</td>
+      <td><span class="badge badge-${rtone}">${r.regime}</span></td>
+      <td><span class="badge badge-${atone}">${r.action}</span></td>
+      <td>${r.exposure}%</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  updateCharts(rows);
+}
+
+// ── Controls ─────────────────────────────────────────────────────────────────
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  // Trigger chart resize on reveal
+  setTimeout(()=>{ Object.values(charts).forEach(c=>c.resize()); }, 50);
+}
+
+document.getElementById('s-vol-stress').addEventListener('input', render);
+
+function addWeek() {
+  const week = document.getElementById('d-week').value.trim();
+  if (!week) return;
+  const row = {
+    week,
+    macroStatus: document.getElementById('d-macro').value,
+    marketVolume: toNum(document.getElementById('d-volume').value),
+    listedShares: toNum(document.getElementById('d-shares').value),
+    diPct: toNum(document.getElementById('d-di-pct').value),
+    fiiPct: toNum(document.getElementById('d-fii-pct').value),
+    persistenceFii: toNum(document.getElementById('d-persist').value,1),
+    volRatio: toNum(document.getElementById('d-volratio').value,1),
+    close: toNum(document.getElementById('d-close').value),
+    ma50: toNum(document.getElementById('d-ma50').value),
+    higherLow: document.getElementById('d-higherlow').value==='yes',
+    lowerHigh: document.getElementById('d-lowerhigh').value==='yes',
+    failRally: document.getElementById('d-failrally').value==='yes',
+  };
+  rawRows.push(row);
+  // Advance week label
+  const m = week.match(/^(\d{4})-W(\d{1,2})$/);
+  if (m) {
+    let y=Number(m[1]), w=Number(m[2])+1;
+    if(w>53){y++;w=1;}
+    document.getElementById('d-week').value=`${y}-W${String(w).padStart(2,'0')}`;
+  }
+  render();
+}
+
+// ── CSV ──────────────────────────────────────────────────────────────────────
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(Boolean);
+  if (!lines.length) return [];
+  const splitLine = line => {
+    const r=[]; let cur='',inQ=false;
+    for(let i=0;i<line.length;i++){
+      const c=line[i], nx=line[i+1];
+      if(c==='"'){if(inQ&&nx==='"'){cur+='"';i++;}else{inQ=!inQ;}}
+      else if(c===','&&!inQ){r.push(cur);cur='';}
+      else{cur+=c;}
+    }
+    r.push(cur);
+    return r.map(s=>s.trim());
+  };
+  const headers=splitLine(lines[0]);
+  return lines.slice(1).map(line=>{
+    const vals=splitLine(line); const row={};
+    headers.forEach((h,i)=>{row[h]=vals[i]??'';});
+    return row;
+  });
+}
+
+function handleCSVImport(e) {
+  const file=e.target.files?.[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const rows=parseCSV(String(reader.result||''));
+    const mapped=rows.map(r=>({
+      week: r.week||r.Week||'',
+      macroStatus: r.macroStatus||r.MacroStatus||'RISK_ON',
+      marketVolume: toNum(r.marketVolume||r.MarketVolume),
+      listedShares: toNum(r.listedShares||r.ListedShares),
+      diPct: toNum(r.diPct||r.DIPct||r['DI % Trading']),
+      fiiPct: toNum(r.fiiPct||r.FIIPct||r['FII % Trading']),
+      persistenceFii: toNum(r.persistenceFii||r.PersistenceFii,1),
+      close: toNum(r.close||r.Close),
+      ma50: toNum(r.ma50||r.MA50),
+      higherLow: toBool(r.higherLow||r.HigherLow),
+      lowerHigh: toBool(r.lowerHigh||r.LowerHigh),
+      failRally: toBool(r.failRally||r.FailRally),
+      volRatio: toNum(r.volRatio||r.VolRatio,1),
+    })).filter(r=>r.week);
+    if(mapped.length){rawRows=mapped; render();}
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+function exportCSV() {
+  const rows=computeAll(rawRows);
+  const headers=['week','macroStatus','marketVolume','listedShares','diPct','fiiPct','persistenceFii','close','ma50','higherLow','lowerHigh','failRally','volRatio','trMarket','diTurnover','fiiTurnover','rocFii','regime','action','exposure','note'];
+  const q=v=>{const s=String(v??'');return s.includes(',')?`"${s.replace(/"/g,'""')}"`:`${s}`;};
+  const csv=[headers.join(','),...rows.map(r=>headers.map(h=>q(r[h])).join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  a.download='vnindex_turnover_export.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+initCharts();
+render();
+</script>
+</body>
+</html>
